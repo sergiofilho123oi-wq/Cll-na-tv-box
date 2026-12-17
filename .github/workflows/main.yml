@@ -1,48 +1,33 @@
-name: Build APK
-
+name: Compilar Espelho Gamer
 on:
   push:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      # Acha o projeto na raiz, numa subpasta ou dentro de um .zip
-      - name: Localizar projeto
+      - uses: actions/checkout@v5
+      - name: Descompactar o ZIP
         run: |
-          find_project() { find . -name 'settings.gradle.kts' -not -path './.git/*' | head -n 1; }
-          FILE=$(find_project)
-          if [ -z "$FILE" ]; then
-            ZIP=$(find . -maxdepth 2 -name '*.zip' | sort -V | tail -n 1)
-            if [ -n "$ZIP" ]; then
-              unzip -q -o "$ZIP" -d _src
-              FILE=$(find_project)
-            fi
-          fi
-          if [ -z "$FILE" ]; then
-            echo "::error::settings.gradle.kts não encontrado"
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -ne 1 ]; then
+            echo "Deixe exatamente 1 arquivo .zip no repositorio (achei ${#zips[@]})"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-java@v4
+          unzip -q "${zips[0]}" -d fonte
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.5'
-
-      - name: Compilar APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
-
-      - uses: actions/upload-artifact@v4
+          gradle-version: '8.7'
+      - name: Compilar
+        run: |
+          gradle -p fonte/EspelhoGamer assembleDebug --stacktrace
+          cp fonte/EspelhoGamer/app/build/outputs/apk/debug/app-debug.apk EspelhoGamer.apk
+      - uses: actions/upload-artifact@v6
         with:
-          name: tvmirror-debug-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          name: EspelhoGamer
+          path: EspelhoGamer.apk
